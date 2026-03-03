@@ -8,6 +8,9 @@ const CategoriesListing = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [activeMenuId, setActiveMenuId] = useState(null);
     const [showFilters, setShowFilters] = useState(false);
+    const [showAddModal, setShowAddModal] = useState(false);
+    const [newCategoryName, setNewCategoryName] = useState("");
+    const [addLoading, setAddLoading] = useState(false);
 
     useEffect(() => {
         const handleClickOutside = () => setActiveMenuId(null);
@@ -40,6 +43,22 @@ const CategoriesListing = () => {
         }
     };
 
+    const handleAddCategory = async () => {
+        if (!newCategoryName.trim()) return;
+        try {
+            setAddLoading(true);
+            await CategoryService.createCategory({ name: newCategoryName.trim() });
+            setShowAddModal(false);
+            setNewCategoryName("");
+            fetchCategories();
+        } catch (error) {
+            console.error("Failed to create category:", error);
+            alert("Failed to add category. Please try again.");
+        } finally {
+            setAddLoading(false);
+        }
+    };
+
     const filteredCategories = categories.filter(category =>
         category.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -50,7 +69,9 @@ const CategoriesListing = () => {
                 <div>
                     <h1 className="text-3xl font-bold text-[#c5a030] tracking-tight">Category Management</h1>
                 </div>
-                <button className="flex items-center gap-2 px-5 py-2.5 bg-[#c5a030] text-black rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-[#aa892e] transition-all duration-300 shadow-xl shadow-[#c5a030]/10">
+                <button
+                    onClick={() => setShowAddModal(true)}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#c5a030] text-black rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-[#aa892e] transition-all duration-300 shadow-xl shadow-[#c5a030]/10">
                     <Plus size={16} /> Add Category
                 </button>
             </div>
@@ -84,10 +105,10 @@ const CategoriesListing = () => {
                             <option value="active">Active</option>
                             <option value="inactive">Inactive</option>
                         </select>
-
                     </div>
                 )}
             </div>
+
             <div className="bg-[#0a0a0a] border border-[#c5a030]/10 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-sm">
                 <table className="w-full text-left">
                     <thead>
@@ -160,13 +181,9 @@ const CategoriesListing = () => {
                                                                 }`}
                                                         >
                                                             {category.isActive ? (
-                                                                <>
-                                                                    <ToggleRight size={16} /> Non-active
-                                                                </>
+                                                                <><ToggleRight size={16} /> Non-active</>
                                                             ) : (
-                                                                <>
-                                                                    <ToggleLeft size={16} /> Active
-                                                                </>
+                                                                <><ToggleLeft size={16} /> Active</>
                                                             )}
                                                         </button>
                                                         <div className="border-t border-[#c5a030]/5 my-1"></div>
@@ -184,6 +201,35 @@ const CategoriesListing = () => {
                     </tbody>
                 </table>
             </div>
+
+            {/* Add Category Modal */}
+            {showAddModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                    <div className="bg-[#0a0a0a] border border-[#c5a030]/20 rounded-3xl p-8 w-full max-w-md shadow-2xl">
+                        <h2 className="text-sm font-black uppercase text-[#c5a030] tracking-[0.2em] mb-6">Add New Category</h2>
+                        <input
+                            type="text"
+                            placeholder="Category name..."
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
+                            autoFocus
+                            className="w-full bg-[#121212] border border-white/5 rounded-2xl py-3.5 px-4 text-sm focus:outline-none focus:border-[#c5a030]/50 transition-all placeholder:text-gray-600 mb-6"
+                        />
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => { setShowAddModal(false); setNewCategoryName(""); }}
+                                className="flex-1 py-3 bg-white/5 border border-white/10 text-gray-400 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-white/10 transition-all"
+                            >Cancel</button>
+                            <button
+                                onClick={handleAddCategory}
+                                disabled={addLoading || !newCategoryName.trim()}
+                                className="flex-1 py-3 bg-[#c5a030] text-black rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-[#aa892e] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                            >{addLoading ? "Adding..." : "Add Category"}</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

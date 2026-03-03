@@ -35,6 +35,8 @@ const EventsListing = () => {
     const [isPremiumFilter, setIsPremiumFilter] = useState("");
     const [activeMenuId, setActiveMenuId] = useState(null);
     const [showFilters, setShowFilters] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const EVENTS_PER_PAGE = 10;
 
     useEffect(() => {
         const handleClickOutside = () => setActiveMenuId(null);
@@ -201,7 +203,7 @@ const EventsListing = () => {
                                 <tr>
                                     <td colSpan="6" className="px-6 py-20 text-center text-gray-500">No events found</td>
                                 </tr>
-                            ) : events.map((event, index) => {
+                            ) : events.slice((currentPage - 1) * EVENTS_PER_PAGE, currentPage * EVENTS_PER_PAGE).map((event, index) => {
                                 const isTopRow = index < 2;
                                 const dropdownClasses = `absolute right-0 ${isTopRow ? "top-full mt-2" : "bottom-full mb-2"
                                     } w-48 bg-[#0a0a0a] border border-[#c5a030]/20 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] py-2 z-50 backdrop-blur-xl animate-in fade-in ${isTopRow ? "slide-in-from-top-2" : "slide-in-from-bottom-2"
@@ -215,24 +217,13 @@ const EventsListing = () => {
                                     >
                                         <td className="px-6 py-4">
                                             <div className="font-semibold text-white group-hover:text-[#c5a030] transition-colors line-clamp-1">
-                                                {event.title || (event.myPlanTo?.length > 30 ? event.myPlanTo.slice(0, 30) + "..." : event.myPlanTo)}
+                                                {event.myPlanTo}
                                             </div>
                                             <div className="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">{event.experienceType}</div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 bg-[#121212]">
-                                                    {event.Host?.Profile?.verifiedPicture ? (
-                                                        <img src={getImageUrl(event.Host.Profile.verifiedPicture)} alt="" className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center bg-[#c5a030]/5 text-[#c5a030]/40 text-[10px] font-bold">
-                                                            {event.Host?.Profile?.fullName?.charAt(0) || "G"}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                <div className="font-bold text-gray-300 group-hover:text-white transition-colors text-xs">
-                                                    {event.Host?.Profile?.fullName || event.Host?.fullName || "Glome Admin"}
-                                                </div>
+                                            <div className="font-bold text-gray-300 group-hover:text-white transition-colors text-xs">
+                                                {event.Host?.Profile?.fullName || event.Host?.fullName || "Glome Admin"}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-gray-400 capitalize">{event.City?.name || "Global"}</td>
@@ -305,16 +296,28 @@ const EventsListing = () => {
                         </tbody>
                     </table>
 
-                    {/* Pagination Placeholder */}
-                    {!loading && events.length > 0 && (
-                        <div className="px-6 py-5 border-t border-[#c5a030]/10 flex items-center justify-between text-xs text-gray-500">
-                            <div>Showing <span className="text-white font-bold">{events.length}</span> results</div>
-                            <div className="flex gap-2">
-                                <button className="px-4 py-2 border border-[#c5a030]/20 rounded-lg opacity-50 cursor-not-allowed">Previous</button>
-                                <button className="px-4 py-2 border border-[#c5a030]/20 rounded-lg hover:border-[#c5a030] hover:text-[#c5a030] transition-all">Next</button>
+                    {/* Pagination */}
+                    {!loading && events.length > 0 && (() => {
+                        const totalPages = Math.ceil(events.length / EVENTS_PER_PAGE);
+                        return (
+                            <div className="px-6 py-5 border-t border-[#c5a030]/10 flex items-center justify-between text-xs text-gray-500">
+                                <div>Showing <span className="text-white font-bold">{Math.min((currentPage - 1) * EVENTS_PER_PAGE + 1, events.length)}–{Math.min(currentPage * EVENTS_PER_PAGE, events.length)}</span> of <span className="text-white font-bold">{events.length}</span> results</div>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                        disabled={currentPage === 1}
+                                        className={`px-4 py-2 border border-[#c5a030]/20 rounded-lg transition-all ${currentPage === 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#c5a030] hover:text-[#c5a030]"}`}
+                                    >Previous</button>
+                                    <span className="px-4 py-2 text-[#c5a030] font-bold">{currentPage} / {totalPages}</span>
+                                    <button
+                                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                        disabled={currentPage === totalPages}
+                                        className={`px-4 py-2 border border-[#c5a030]/20 rounded-lg transition-all ${currentPage === totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#c5a030] hover:text-[#c5a030]"}`}
+                                    >Next</button>
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        );
+                    })()}
                 </div>
             </div>
         </div>

@@ -13,7 +13,8 @@ import {
     Flag,
     Star,
     User as UserIcon,
-    Camera
+    Camera,
+    MoreVertical
 } from "lucide-react";
 import EventService from "../services/EventService";
 
@@ -22,6 +23,8 @@ const EventDetail = () => {
     const navigate = useNavigate();
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [actionLoading, setActionLoading] = useState(false);
+    const [showActionMenu, setShowActionMenu] = useState(false);
 
     const getImageUrl = (url) => {
         if (!url) return null;
@@ -44,6 +47,29 @@ const EventDetail = () => {
             console.error("Failed to fetch event details:", error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const getStatusColor = (status) => {
+        switch (status) {
+            case "APPROVED": return "text-green-500 bg-green-500/10 border-green-500/50";
+            case "PENDING_ADMIN": return "text-yellow-500 bg-yellow-500/10 border-yellow-500/50";
+            case "REJECTED": return "text-red-500 bg-red-500/10 border-red-500/50";
+            case "CANCELLED": return "text-gray-400 bg-gray-400/10 border-gray-400/30";
+            default: return "text-[#c5a030]/60 bg-[#c5a030]/5 border-[#c5a030]/20";
+        }
+    };
+
+    const handleUpdateStatus = async (eventId, newStatus) => {
+        try {
+            setActionLoading(true);
+            await EventService.updateEventStatus(eventId, newStatus);
+            await fetchEventDetails();
+        } catch (error) {
+            console.error("Failed to update event status:", error);
+            alert("Failed to update status. Please try again.");
+        } finally {
+            setActionLoading(false);
         }
     };
 
@@ -92,21 +118,45 @@ const EventDetail = () => {
                                     <div className="w-full h-full flex items-center justify-center text-[#c5a030]/20 font-bold text-4xl uppercase tracking-[0.2em]">Glome Event</div>
                                 )}
                                 <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-transparent"></div>
+
+                                {/* Top-right: Status Badge + Three-dot Menu */}
+                                <div className="absolute top-5 right-6 flex items-center gap-2">
+                                    <span className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border backdrop-blur-md ${getStatusColor(event.status)}`}>
+                                        {event.status?.replace("_", " ")}
+                                    </span>
+                                    {event.status === 'PENDING_ADMIN' && (
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => setShowActionMenu(!showActionMenu)}
+                                                className="p-2 bg-black/40 backdrop-blur-md border border-white/10 rounded-xl text-white hover:bg-[#c5a030] hover:border-[#c5a030] transition-all duration-200"
+                                            >
+                                                <MoreVertical size={16} />
+                                            </button>
+                                            {showActionMenu && (
+                                                <div className="absolute right-0 top-full mt-2 w-44 bg-[#121212] border border-[#c5a030]/20 rounded-2xl shadow-2xl py-2 z-50 backdrop-blur-xl">
+                                                    <button
+                                                        onClick={() => { handleUpdateStatus(event.id, 'APPROVED'); setShowActionMenu(false); }}
+                                                        disabled={actionLoading}
+                                                        className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-green-400 hover:bg-green-500/10 hover:text-green-500 flex items-center gap-3 transition-colors disabled:opacity-50"
+                                                    >
+                                                        <CheckCircle size={14} /> Approve
+                                                    </button>
+                                                    <button
+                                                        onClick={() => { handleUpdateStatus(event.id, 'REJECTED'); setShowActionMenu(false); }}
+                                                        disabled={actionLoading}
+                                                        className="w-full text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-red-400 hover:bg-red-500/10 hover:text-red-500 flex items-center gap-3 transition-colors disabled:opacity-50"
+                                                    >
+                                                        <XCircle size={14} /> Reject
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Bottom-left: Title */}
                                 <div className="absolute bottom-6 left-8 flex flex-col gap-3">
-                                    <div className="flex gap-2">
-                                        <span className="px-4 py-1.5 bg-[#c5a030] text-black text-[10px] font-bold rounded-full uppercase tracking-wider inline-block">
-                                            {event.Category?.name || "Life Style"}
-                                        </span>
-                                        <span className="px-4 py-1.5 bg-white/10 backdrop-blur-md text-[#c5a030] border border-[#c5a030]/30 text-[10px] font-bold rounded-full uppercase tracking-wider inline-block">
-                                            {event.experienceType}
-                                        </span>
-                                        {event.womenOnly && (
-                                            <span className="px-4 py-1.5 bg-pink-500/20 backdrop-blur-md text-pink-400 border border-pink-500/30 text-[10px] font-bold rounded-full uppercase tracking-wider inline-block flex items-center gap-1">
-                                                <Star size={10} fill="currentColor" /> Ladies Only
-                                            </span>
-                                        )}
-                                    </div>
-                                    <h1 className="text-4xl font-bold text-white tracking-tight">{event.title || "Elite Social Gathering"}</h1>
+                                    <h1 className="text-4xl font-bold text-white tracking-tight">{event.myPlanTo}</h1>
                                 </div>
                             </div>
 
@@ -143,7 +193,7 @@ const EventDetail = () => {
                                             The Plan
                                         </h3>
                                         <div className="bg-[#121212]/50 p-6 rounded-2xl border border-white/5 text-gray-300 text-sm leading-relaxed flex-1">
-                                            {event.myPlanTo}
+                                            {event.shortDescription}
                                         </div>
                                     </div>
                                     <div className="flex flex-col space-y-3">
@@ -157,9 +207,41 @@ const EventDetail = () => {
                                     </div>
                                 </div>
 
-                                {/* Photo Gallery */}
+                                {/* Additional Metadata */}
+                                <div className="pt-8 border-t border-white/5 flex flex-wrap items-center gap-4">
+                                    <div>
+                                        <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">Event Type</div>
+                                        <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10 decoration-[#c5a030] w-fit">
+                                            {event.experienceType}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">Category</div>
+                                        <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10 w-fit">
+                                            {event.Category?.name || "Life Style"}
+                                        </div>
+                                    </div>
+                                    {event.City?.name && (
+                                        <div>
+                                            <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">City</div>
+                                            <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10 w-fit">
+                                                {event.City.name}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {event.totalPeopleAllowed && (
+                                        <div>
+                                            <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">Total People Allowed</div>
+                                            <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10 w-fit">
+                                                {event.totalPeopleAllowed}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Photo Gallery - at bottom */}
                                 {event.Photos && event.Photos.length > 1 && (
-                                    <div className="space-y-4 pt-4">
+                                    <div className="space-y-4 pt-4 border-t border-white/5">
                                         <h3 className="text-[10px] font-black uppercase text-[#c5a030] tracking-[0.2em] flex items-center gap-2">
                                             <Camera size={14} />
                                             Event Gallery
@@ -180,42 +262,17 @@ const EventDetail = () => {
                                         </div>
                                     </div>
                                 )}
-
-                                {/* Additional Metadata */}
-                                <div className="pt-8 border-t border-white/5 flex items-center gap-12">
-                                    <div>
-                                        <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">Event Type</div>
-                                        <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10 decoration-[#c5a030]">
-                                            {event.experienceType}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">Category</div>
-                                        <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10">
-                                            {event.Category?.name || "Life Style"}
-                                        </div>
-                                    </div>
-                                    {event.City?.name && (
-                                        <div>
-                                            <div className="text-[9px] text-gray-500 uppercase font-bold tracking-widest mb-1">City</div>
-                                            <div className="text-xs font-bold text-white uppercase tracking-wider px-3 py-1 bg-white/5 rounded-lg border border-white/10">
-                                                {event.City.name}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
                             </div>
                         </div>
                     </div>
 
                     {/* RIGHT SECTION - Host Information */}
                     <div className="space-y-8">
-                        <div className="bg-[#0a0a0a] rounded-3xl border border-[#c5a030]/10 p-8 shadow-2xl sticky top-8 animate-in fade-in slide-in-from-right-4 duration-500">
+                        <div className="bg-[#0a0a0a] rounded-3xl border border-[#c5a030]/10 p-8 shadow-2xl sticky top-8">
                             <h3 className="text-xs font-bold text-[#c5a030] uppercase tracking-[0.2em] mb-8 flex items-center gap-3">
                                 <div className="w-4 h-4 rounded-full border border-[#c5a030]/30 flex items-center justify-center text-[10px] font-bold">H</div>
                                 Host Information
                             </h3>
-
                             <div className="flex flex-col items-center space-y-6">
                                 <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-br from-[#c5a030] via-transparent to-[#c5a030]/50 relative">
                                     <div className="w-full h-full rounded-full bg-[#1a1a1a] overflow-hidden flex items-center justify-center border border-[#c5a030]/20">
@@ -231,7 +288,6 @@ const EventDetail = () => {
                                         <CheckCircle size={16} />
                                     </div>
                                 </div>
-
                                 <div className="text-center pb-2">
                                     <h2 className="text-xl font-bold text-white">{event.Host?.Profile?.fullName || "Verified User"}</h2>
                                     <div className="text-xs text-[#c5a030]/70 font-mono mt-1 mb-2">{event.Host?.mobileNumber}</div>
@@ -248,7 +304,6 @@ const EventDetail = () => {
                                         )}
                                     </div>
                                 </div>
-
                                 <div className="w-full space-y-4 pt-6 border-t border-white/5">
                                     <div className="flex justify-between text-sm">
                                         <span className="text-gray-500 font-medium tracking-tight uppercase text-[10px] font-bold">Member Since</span>
@@ -263,7 +318,6 @@ const EventDetail = () => {
                                         </span>
                                     </div>
                                 </div>
-
                                 <button
                                     onClick={() => navigate(`/user/${event.hostId}`)}
                                     className="w-full py-3.5 bg-white/5 border border-[#c5a030]/30 text-[#c5a030] rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-[#c5a030] hover:text-black transition-all duration-300"
